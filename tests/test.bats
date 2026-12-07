@@ -38,6 +38,16 @@ health_checks() {
   health_checks
 }
 
+@test "Claude state survives a restart" {
+  set -eu -o pipefail
+  cd "${TESTDIR}"
+  ddev add-on get "${DIR}"
+  ddev restart >/dev/null
+  ddev exec 'echo persisted > ~/.claude/persistence-test && echo "{\"persistenceTest\":true}" > ~/.claude.json'
+  ddev restart >/dev/null
+  ddev exec 'grep -q persisted ~/.claude/persistence-test && grep -q persistenceTest ~/.claude.json'
+}
+
 @test "install from release and verify CLI is present" {
   set -eu -o pipefail
   cd "${TESTDIR}"

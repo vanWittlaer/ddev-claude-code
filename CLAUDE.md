@@ -39,11 +39,11 @@ are templates that land in *someone else's* `.ddev/`, not things that run here.
 Two design invariants matter more than anything else here:
 
 - **Auth persistence** (`config.claude.yaml`): the hook symlinks `~/.claude` and
-  `~/.claude.json` to DDEV's global cache volume
-  (`/mnt/ddev-global-cache/claude-code/${DDEV_PROJECT}`, keyed per project). This is why
-  login survives `ddev restart`/`rebuild`/`poweroff`/`delete`, stays out of Mutagen sync,
-  and keeps credentials out of git. Keep state in the global cache — never write Claude
-  auth into the project tree.
+  `~/.claude.json` to a DDEV cache volume: `/mnt/ddev-project-cache/claude-code` on
+  DDEV >= v1.25.6, `/mnt/ddev-global-cache/claude-code/${DDEV_PROJECT}` before that. This
+  is why login survives `ddev restart`/`poweroff` (but not `ddev delete` on >= v1.25.6),
+  stays out of Mutagen sync, and keeps credentials out of git. Always check that the
+  location is a real mount, and never write Claude auth into the project tree.
 
 - **Git signing** (`config.git-signing.yaml`): lets in-container git commit/push **as the
   user with verified signatures**. It is **opt-in and inert by default** — the hook
