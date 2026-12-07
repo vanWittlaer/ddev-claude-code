@@ -1,16 +1,27 @@
 #ddev-generated
 # Claude Code persistence
 #
-# Auth + state live in DDEV's global cache volume (/mnt/ddev-global-cache),
-# which survives `ddev restart`, `ddev rebuild`, `ddev poweroff` and even a
-# project `ddev delete` -- so you log in once and it sticks. Keeping it out of
-# the project tree also avoids pushing Claude's writes through Mutagen and keeps
-# credentials out of git. State is keyed per project ($DDEV_PROJECT).
+# Auth + state live in a DDEV cache volume, so you log in once and it sticks:
+#   - DDEV >= v1.25.6: the project's web cache volume (/mnt/ddev-project-cache).
+#     Survives `ddev restart` and `ddev poweroff`; removed by `ddev delete`.
+#   - DDEV <  v1.25.6: the global cache volume (/mnt/ddev-global-cache), keyed
+#     per project ($DDEV_PROJECT). Also survives `ddev delete`.
+# We check for a real mount, not just a directory: newer DDEV versions no longer
+# mount the global cache into web, and anything written there is lost on restart.
+# Keeping state out of the project tree also avoids pushing Claude's writes
+# through Mutagen and keeps credentials out of git.
 hooks:
   post-start:
     - exec: |
         set -eu
-        CC_DIR="/mnt/ddev-global-cache/claude-code/${DDEV_PROJECT:-default}"
+        if grep -q " /mnt/ddev-project-cache " /proc/mounts; then
+          CC_DIR="/mnt/ddev-project-cache/claude-code"
+        elif grep -q " /mnt/ddev-global-cache " /proc/mounts; then
+          CC_DIR="/mnt/ddev-global-cache/claude-code/${DDEV_PROJECT:-default}"
+        else
+          echo "claude-code: no DDEV cache volume mounted, Claude state will not persist" >&2
+          exit 1
+        fi
         mkdir -p "${CC_DIR}/.claude"
         [ -f "${CC_DIR}/.claude.json" ] || echo '{}' > "${CC_DIR}/.claude.json"
         rm -rf "${HOME}/.claude" "${HOME}/.claude.json" 2>/dev/null || true

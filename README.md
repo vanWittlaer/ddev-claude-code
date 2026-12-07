@@ -31,14 +31,21 @@ PhpStorm users with the Claude Code plugin can point its Claude command at `ddev
 |------|---------|
 | `.ddev/web-build/Dockerfile.claude` | Installs the Claude Code CLI into the web image for the DDEV web user. |
 | `.ddev/commands/web/claude` | The `ddev claude` wrapper command. |
-| `.ddev/config.claude.yaml` | `post-start` hook that symlinks `~/.claude` and `~/.claude.json` into DDEV's global cache volume. |
+| `.ddev/config.claude.yaml` | `post-start` hook that symlinks `~/.claude` and `~/.claude.json` into a persistent DDEV cache volume. |
 | `.ddev/config.git-signing.yaml` | Opt-in `post-start` hook for SSH commit signing inside the container — inert unless `GIT_SIGNING_KEY` is set (see [Verified git commits](#verified-git-commits-from-inside-the-container)). |
 
 These are copied into your project's `.ddev/` directory. Commit them so teammates get the same `ddev claude` command and a consistent CLI baseline.
 
 ## How auth persists
 
-Claude's credentials and state live in DDEV's global cache volume at `/mnt/ddev-global-cache/claude-code/<project>`, keyed per project. That location survives `ddev restart`, `ddev rebuild`, `ddev poweroff`, and even `ddev delete`, stays out of Mutagen sync, and keeps credentials out of git — so you log in once and it sticks across rebuilds, with no per-project `.claude` files to `.gitignore`.
+Claude's credentials and state live in a DDEV cache volume, separately for each project. Which one depends on your DDEV version:
+
+| DDEV | Location in the web container | Survives |
+|------|-------------------------------|----------|
+| v1.25.6 and later | `/mnt/ddev-project-cache/claude-code` | `ddev restart`, `ddev poweroff` |
+| before v1.25.6 | `/mnt/ddev-global-cache/claude-code/<project>` | `ddev restart`, `ddev poweroff`, `ddev delete` |
+
+DDEV v1.25.6 stopped mounting the global cache volume into the web container, so you need to log in once after upgrading to it, and again after a `ddev delete`. Either location stays out of Mutagen sync and keeps credentials out of git, with no per-project `.claude` files to `.gitignore`.
 
 ## Verified git commits from inside the container
 
@@ -123,7 +130,7 @@ ddev add-on remove claude-code
 ddev restart
 ```
 
-This deletes the generated files (they carry a `#ddev-generated` marker). Your stored Claude auth in the global cache volume is left untouched; remove it manually with `rm -rf /mnt/ddev-global-cache/claude-code` from inside the container if you want it gone.
+This deletes the generated files (they carry a `#ddev-generated` marker). Your stored Claude auth in the cache volume is left untouched; if you want it gone, delete the directory listed under [How auth persists](#how-auth-persists) from inside the container.
 
 ## Credits
 
